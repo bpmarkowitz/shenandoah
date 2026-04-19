@@ -8,11 +8,13 @@
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "fetch-river": "node scripts/fetch-river.mjs"
+    "fetch-river": "node scripts/fetch-river.mjs",
+    "export-svg": "node scripts/export-river-svg.mjs"
   },
   "dependencies": {
     "@turf/bbox": "^7.3.4",
     "@turf/helpers": "^7.3.4",
+    "@turf/length": "^7.3.5",
     "@turf/line-slice": "^7.3.4",
     "@turf/nearest-point-on-line": "^7.3.4",
     "mapbox-gl": "^3.22.0",

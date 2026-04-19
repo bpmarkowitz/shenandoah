@@ -1,173 +1,208 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import mapboxgl from 'mapbox-gl'
 import bbox from '@turf/bbox'
-import lineSlice from '@turf/line-slice'
-import nearestPointOnLine from '@turf/nearest-point-on-line'
-import { point } from '@turf/helpers'
 import type { FeatureCollection } from 'geojson'
 import 'mapbox-gl/dist/mapbox-gl.css'
-import { stitchLineStrings } from '../lib/stitch-river'
+import type { Segment } from '../lib/segments'
 
 const TOKEN = import.meta.env.VITE_MAPBOX_TOKEN as string | undefined
-const RIVER_URL = '/data/shenandoah.geojson'
-const LANDINGS_URL = '/data/south-fork-landings.geojson'
 
-// Single blue family — the river is one system, not multiple overlays.
-const RIVER_COLOR = '#2B6CB0'       // base river — always present, never disappears into the background
-const SEGMENT_COLOR = '#63B3ED'     // active segment — brighter step up in the same family
-const GLOW_COLOR = '#2B6CB0'        // subtle halo, never neon
-const LANDING_COLOR = '#9CA3AF'     // muted gray — recedes until hovered
+const RIVER_COLOR = '#2B6CB0'
+const SEGMENT_HOVER_COLOR = '#63B3ED'
+const GLOW_COLOR = '#2B6CB0'
+const LANDING_COLOR = '#9CA3AF'
 
-// When a segment is active, the rest of the river steps back just enough
-// that the active portion reads as "lit." Opacity, not color, preserves
-// the sense of a single continuous river.
-const RIVER_DIM_OPACITY = 0.7
+type Props = {
+  segments: Segment[]
+  landings: FeatureCollection
+  padding?: { top: number; right: number; bottom: number; left: number }
+  hoveredSegmentId: number | null
+  onHoverSegment: (id: number | null) => void
+  focusedSegmentId: number | null
+}
 
-// Highlighted section of the South Fork between two landings, by name.
-const HIGHLIGHT_FROM = 'Alma'
-const HIGHLIGHT_TO = 'White House'
-
-export default function RiverMap() {
+export default function RiverMap({
+  segments,
+  landings,
+  padding,
+  hoveredSegmentId,
+  onHoverSegment,
+  focusedSegmentId,
+}: Props) {
   const containerRef = useRef<HTMLDivElement>(null)
+  const mapRef = useRef<mapboxgl.Map | null>(null)
+  const [mapLoaded, setMapLoaded] = useState(false)
+  const hasFitRef = useRef(false)
+  const onHoverRef = useRef(onHoverSegment)
+  onHoverRef.current = onHoverSegment
 
   useEffect(() => {
     if (!containerRef.current) return
     if (!TOKEN) return
+    if (segments.length === 0) return
 
     mapboxgl.accessToken = TOKEN
 
     const map = new mapboxgl.Map({
       container: containerRef.current,
-      style: 'mapbox://styles/mapbox/dark-v11',
+      style: 'mapbox://styles/mapbox/standard',
       center: [-78.3, 38.8],
       zoom: 7.5,
       attributionControl: false,
     })
+    mapRef.current = map
 
     map.addControl(new mapboxgl.AttributionControl({ compact: true }), 'bottom-right')
     map.addControl(new mapboxgl.NavigationControl({ showCompass: false }), 'bottom-right')
 
+    map.on('style.load', () => {
+      map.setConfigProperty('basemap', 'lightPreset', 'dawn')
+      map.setConfigProperty('basemap', 'theme', 'faded')
+      map.setConfigProperty('basemap', 'showRoadLabels', false)
+    })
+
     let cancelled = false
 
-    map.on('load', async () => {
+    map.on('load', () => {
       if (cancelled) return
 
-      const [riverRes, landingsRes] = await Promise.all([
-        fetch(RIVER_URL),
-        fetch(LANDINGS_URL),
-      ])
-      const [river, landings] = (await Promise.all([
-        riverRes.json(),
-        landingsRes.json(),
-      ])) as [FeatureCollection, FeatureCollection]
-      if (cancelled) return
+      map.addSource('segments', {
+        type: 'geojson',
+        data: { type: 'FeatureCollection', features: segments },
+      })
+      map.addSource('landings', { type: 'geojson', data: landings })
 
-      map.addSource('shenandoah', { type: 'geojson', data: river })
-      map.addSource('south-fork-landings', { type: 'geojson', data: landings })
-
-      const segment = buildHighlightSegment(river, landings, HIGHLIGHT_FROM, HIGHLIGHT_TO)
-      const segmentActive = segment !== null
-
-      // Subtle halo — never neon. Tightened blur, lower opacity.
       map.addLayer({
-        id: 'shenandoah-glow',
+        id: 'route-glow',
         type: 'line',
-        source: 'shenandoah',
+        source: 'segments',
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: {
           'line-color': GLOW_COLOR,
           'line-width': ['interpolate', ['linear'], ['zoom'], 6, 4, 10, 10, 14, 20],
           'line-blur': ['interpolate', ['linear'], ['zoom'], 6, 2, 14, 6],
-          'line-opacity': segmentActive ? 0.12 : 0.18,
+          'line-opacity': 0.18,
         },
       })
 
-      // Base river. Stays in the same blue; when a segment is active, it
-      // just recedes slightly via opacity — still visibly the river.
       map.addLayer({
-        id: 'shenandoah-line',
+        id: 'route-line',
         type: 'line',
-        source: 'shenandoah',
+        source: 'segments',
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: {
-          'line-color': RIVER_COLOR,
-          'line-width': ['interpolate', ['linear'], ['zoom'], 6, 1.4, 10, 3, 14, 5.5],
-          'line-opacity': segmentActive ? RIVER_DIM_OPACITY : 1,
+          'line-color': [
+            'case',
+            ['boolean', ['feature-state', 'hover'], false],
+            SEGMENT_HOVER_COLOR,
+            RIVER_COLOR,
+          ],
+          'line-width': [
+            'interpolate',
+            ['linear'],
+            ['zoom'],
+            6,
+            ['case', ['boolean', ['feature-state', 'hover'], false], 1.8, 1.4],
+            10,
+            ['case', ['boolean', ['feature-state', 'hover'], false], 3.8, 3],
+            14,
+            ['case', ['boolean', ['feature-state', 'hover'], false], 7, 5.5],
+          ],
+          'line-opacity': 1,
         },
       })
 
-      // Active segment: same blue family, brighter and slightly thicker —
-      // a state change in the river, not a different layer.
-      if (segment) {
-        map.addSource('highlight-segment', { type: 'geojson', data: segment })
+      map.addLayer({
+        id: 'route-hit',
+        type: 'line',
+        source: 'segments',
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: {
+          'line-color': '#000',
+          'line-width': ['interpolate', ['linear'], ['zoom'], 6, 12, 14, 24],
+          'line-opacity': 0,
+        },
+      })
 
-        map.addLayer({
-          id: 'highlight-segment-line',
-          type: 'line',
-          source: 'highlight-segment',
-          layout: { 'line-cap': 'round', 'line-join': 'round' },
-          paint: {
-            'line-color': SEGMENT_COLOR,
-            'line-width': ['interpolate', ['linear'], ['zoom'], 6, 1.8, 10, 3.8, 14, 7],
-            'line-opacity': 1,
-          },
-        })
-      }
-
-      // Landings: muted gray, smaller — they recede until hovered.
       map.addLayer({
         id: 'landings-dot',
         type: 'circle',
-        source: 'south-fork-landings',
+        source: 'landings',
         paint: {
           'circle-color': LANDING_COLOR,
           'circle-radius': ['interpolate', ['linear'], ['zoom'], 7, 1.5, 10, 2.5, 14, 4],
-          'circle-stroke-color': '#0e1419',
+          'circle-stroke-color': '#2a2520',
           'circle-stroke-width': 0.75,
-          'circle-opacity': 0.65,
+          'circle-opacity': 0.8,
         },
       })
 
-      const [minX, minY, maxX, maxY] = bbox(river)
-      map.fitBounds(
-        [
-          [minX, minY],
-          [maxX, maxY],
-        ],
-        { padding: 80, duration: 0 }
-      )
-
-      // Hover tooltip for landing dots. One Popup instance, moved around.
-      const tooltip = new mapboxgl.Popup({
-        closeButton: false,
-        closeOnClick: false,
-        offset: 12,
-        className: 'landing-tooltip',
-      })
-
-      map.on('mouseenter', 'landings-dot', (e) => {
-        map.getCanvas().style.cursor = 'pointer'
-        const feature = e.features?.[0]
-        if (!feature || feature.geometry.type !== 'Point') return
-        const name = (feature.properties?.name as string) ?? ''
-        const [lng, lat] = feature.geometry.coordinates as [number, number]
-        tooltip
-          .setLngLat([lng, lat])
-          .setHTML(`<div class="landing-tooltip__name">${escapeHtml(name)}</div>`)
-          .addTo(map)
-      })
-
-      map.on('mouseleave', 'landings-dot', () => {
-        map.getCanvas().style.cursor = ''
-        tooltip.remove()
-      })
+      wireInteractions(map, onHoverRef)
+      setMapLoaded(true)
     })
 
     return () => {
       cancelled = true
+      setMapLoaded(false)
+      hasFitRef.current = false
+      mapRef.current = null
       map.remove()
     }
-  }, [])
+    // Re-init the map if data identity changes or padding changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [segments, landings, padding?.left, padding?.right, padding?.top, padding?.bottom])
+
+  // Sync the hovered segment into Mapbox feature-state. Handles both
+  // directions — hover from the map OR from the panel ends up here.
+  useEffect(() => {
+    if (!mapLoaded) return
+    const map = mapRef.current
+    if (!map) return
+    let prev: number | null = null
+    const apply = (id: number | null) => {
+      if (prev !== null && prev !== id) {
+        map.setFeatureState({ source: 'segments', id: prev }, { hover: false })
+      }
+      if (id !== null) {
+        map.setFeatureState({ source: 'segments', id }, { hover: true })
+      }
+      prev = id
+    }
+    apply(hoveredSegmentId)
+    return () => apply(null)
+  }, [hoveredSegmentId, mapLoaded])
+
+  // fitBounds driver: framed to the focused segment, or the whole route
+  // when nothing is focused. First fit is instant; subsequent focus
+  // changes animate.
+  useEffect(() => {
+    if (!mapLoaded) return
+    const map = mapRef.current
+    if (!map || segments.length === 0) return
+
+    const target =
+      focusedSegmentId === null
+        ? ({ type: 'FeatureCollection', features: segments } as FeatureCollection)
+        : segments.find((s) => s.id === focusedSegmentId)
+    if (!target) return
+
+    const [minX, minY, maxX, maxY] = bbox(target)
+    const duration = hasFitRef.current ? 750 : 0
+    const basePad = padding ?? { top: 80, right: 80, bottom: 80, left: 80 }
+    // Zoomed-in views need less padding so the segment actually fills space.
+    const pad =
+      focusedSegmentId === null
+        ? basePad
+        : { ...basePad, top: 120, right: 120, bottom: 120 }
+    map.fitBounds(
+      [
+        [minX, minY],
+        [maxX, maxY],
+      ],
+      { padding: pad, duration }
+    )
+    hasFitRef.current = true
+  }, [focusedSegmentId, mapLoaded, segments, padding])
 
   if (!TOKEN) {
     return (
@@ -199,42 +234,78 @@ export default function RiverMap() {
   return <div ref={containerRef} style={{ width: '100%', height: '100%' }} />
 }
 
-function buildHighlightSegment(
-  river: FeatureCollection,
-  landings: FeatureCollection,
-  fromName: string,
-  toName: string
+function wireInteractions(
+  map: mapboxgl.Map,
+  onHoverRef: { current: (id: number | null) => void }
 ) {
-  const from = findLanding(landings, fromName)
-  const to = findLanding(landings, toName)
-  if (!from || !to) return null
+  const landingTooltip = new mapboxgl.Popup({
+    closeButton: false,
+    closeOnClick: false,
+    offset: 12,
+    className: 'landing-tooltip',
+  })
+  const segmentTooltip = new mapboxgl.Popup({
+    closeButton: false,
+    closeOnClick: false,
+    offset: 12,
+    className: 'segment-tooltip',
+  })
 
-  const southFork = stitchLineStrings(river, (n) => n === 'South Fork Shenandoah River')
-  if (!southFork) return null
+  map.on('mouseenter', 'landings-dot', (e) => {
+    map.getCanvas().style.cursor = 'pointer'
+    const feature = e.features?.[0]
+    if (!feature || feature.geometry.type !== 'Point') return
+    const name = (feature.properties?.name as string) ?? ''
+    const [lng, lat] = feature.geometry.coordinates as [number, number]
+    landingTooltip
+      .setLngLat([lng, lat])
+      .setHTML(`<div class="landing-tooltip__name">${escapeHtml(name)}</div>`)
+      .addTo(map)
+  })
+  map.on('mouseleave', 'landings-dot', () => {
+    map.getCanvas().style.cursor = ''
+    landingTooltip.remove()
+  })
 
-  const startSnap = nearestPointOnLine(southFork, point(from))
-  const endSnap = nearestPointOnLine(southFork, point(to))
-  return lineSlice(startSnap, endSnap, southFork)
-}
+  map.on('mousemove', 'route-hit', (e) => {
+    const feature = e.features?.[0]
+    if (!feature || typeof feature.id !== 'number') return
+    map.getCanvas().style.cursor = 'pointer'
+    onHoverRef.current(feature.id)
 
-function findLanding(fc: FeatureCollection, name: string): [number, number] | null {
-  for (const f of fc.features) {
-    if (f.properties?.name === name && f.geometry.type === 'Point') {
-      return f.geometry.coordinates as [number, number]
-    }
-  }
-  return null
+    const segName = (feature.properties?.name as string) ?? ''
+    const miles = feature.properties?.miles as number | undefined
+    segmentTooltip
+      .setLngLat(e.lngLat)
+      .setHTML(
+        `<div class="segment-tooltip__name">${escapeHtml(segName)}</div>` +
+          (miles !== undefined
+            ? `<div class="segment-tooltip__meta">${miles} mi</div>`
+            : '')
+      )
+      .addTo(map)
+  })
+
+  map.on('mouseleave', 'route-hit', () => {
+    map.getCanvas().style.cursor = ''
+    onHoverRef.current(null)
+    segmentTooltip.remove()
+  })
 }
 
 function escapeHtml(s: string) {
   return s.replace(/[&<>"']/g, (c) => {
     switch (c) {
-      case '&': return '&amp;'
-      case '<': return '&lt;'
-      case '>': return '&gt;'
-      case '"': return '&quot;'
-      default: return '&#39;'
+      case '&':
+        return '&amp;'
+      case '<':
+        return '&lt;'
+      case '>':
+        return '&gt;'
+      case '"':
+        return '&quot;'
+      default:
+        return '&#39;'
     }
   })
 }
-

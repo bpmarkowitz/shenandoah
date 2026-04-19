@@ -19,6 +19,7 @@
     { "type": "Feature", "properties": { "name": "Foster's", "county": "Page" }, "geometry": { "type": "Point", "coordinates": [-78.4224, 38.7703] } },
     { "type": "Feature", "properties": { "name": "Bentonville", "county": "Warren" }, "geometry": { "type": "Point", "coordinates": [-78.3290, 38.8405] } },
     { "type": "Feature", "properties": { "name": "Karo", "county": "Warren" }, "geometry": { "type": "Point", "coordinates": [-78.2526, 38.8715] } },
-    { "type": "Feature", "properties": { "name": "Front Royal (Eastham Park)", "county": "Warren" }, "geometry": { "type": "Point", "coordinates": [-78.20963, 38.91398] } }
+    { "type": "Feature", "properties": { "name": "Front Royal (Eastham Park)", "county": "Warren" }, "geometry": { "type": "Point", "coordinates": [-78.20963, 38.91398] } },
+    { "type": "Feature", "properties": { "name": "Riverton", "county": "Warren", "fork": "Main Stem", "note": "Natural takeout after paddling the full South Fork — ~0.1 mi downstream of the N/S confluence on the Main Stem" }, "geometry": { "type": "Point", "coordinates": [-78.1851, 38.9567] } }
   ]
 }
