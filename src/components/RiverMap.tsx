@@ -19,6 +19,7 @@ type Props = {
   hoveredSegmentId: number | null
   onHoverSegment: (id: number | null) => void
   focusedSegmentId: number | null
+  onFocusSegment: (id: number | null) => void
 }
 
 export default function RiverMap({
@@ -28,6 +29,7 @@ export default function RiverMap({
   hoveredSegmentId,
   onHoverSegment,
   focusedSegmentId,
+  onFocusSegment,
 }: Props) {
   const containerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<mapboxgl.Map | null>(null)
@@ -35,6 +37,8 @@ export default function RiverMap({
   const hasFitRef = useRef(false)
   const onHoverRef = useRef(onHoverSegment)
   onHoverRef.current = onHoverSegment
+  const onFocusRef = useRef(onFocusSegment)
+  onFocusRef.current = onFocusSegment
 
   useEffect(() => {
     if (!containerRef.current) return
@@ -137,7 +141,7 @@ export default function RiverMap({
         },
       })
 
-      wireInteractions(map, onHoverRef)
+      wireInteractions(map, onHoverRef, onFocusRef)
       setMapLoaded(true)
     })
 
@@ -152,12 +156,14 @@ export default function RiverMap({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [segments, landings, padding?.left, padding?.right, padding?.top, padding?.bottom])
 
-  // Sync the hovered segment into Mapbox feature-state. Handles both
-  // directions — hover from the map OR from the panel ends up here.
+  // Which segment is currently "lit" on the map. Focus beats hover — in
+  // detail view the focused segment stays highlighted regardless of where
+  // the cursor is.
   useEffect(() => {
     if (!mapLoaded) return
     const map = mapRef.current
     if (!map) return
+    const activeId = focusedSegmentId ?? hoveredSegmentId
     let prev: number | null = null
     const apply = (id: number | null) => {
       if (prev !== null && prev !== id) {
@@ -168,9 +174,9 @@ export default function RiverMap({
       }
       prev = id
     }
-    apply(hoveredSegmentId)
+    apply(activeId)
     return () => apply(null)
-  }, [hoveredSegmentId, mapLoaded])
+  }, [hoveredSegmentId, focusedSegmentId, mapLoaded])
 
   // fitBounds driver: framed to the focused segment, or the whole route
   // when nothing is focused. First fit is instant; subsequent focus
@@ -236,7 +242,8 @@ export default function RiverMap({
 
 function wireInteractions(
   map: mapboxgl.Map,
-  onHoverRef: { current: (id: number | null) => void }
+  onHoverRef: { current: (id: number | null) => void },
+  onFocusRef: { current: (id: number | null) => void }
 ) {
   const landingTooltip = new mapboxgl.Popup({
     closeButton: false,
@@ -290,6 +297,12 @@ function wireInteractions(
     map.getCanvas().style.cursor = ''
     onHoverRef.current(null)
     segmentTooltip.remove()
+  })
+
+  map.on('click', 'route-hit', (e) => {
+    const feature = e.features?.[0]
+    if (!feature || typeof feature.id !== 'number') return
+    onFocusRef.current(feature.id)
   })
 }
 

@@ -54,6 +54,7 @@ export default function App() {
           hoveredSegmentId={hoveredSegmentId}
           onHoverSegment={setHoveredSegmentId}
           focusedSegmentId={focusedSegmentId}
+          onFocusSegment={setFocusedSegmentId}
         />
       )}
       <SegmentsPanel
