@@ -1,13 +1,31 @@
 import { useEffect, useRef } from 'react'
 import mapboxgl from 'mapbox-gl'
 import bbox from '@turf/bbox'
+import lineSlice from '@turf/line-slice'
+import nearestPointOnLine from '@turf/nearest-point-on-line'
+import { point } from '@turf/helpers'
 import type { FeatureCollection } from 'geojson'
 import 'mapbox-gl/dist/mapbox-gl.css'
+import { stitchLineStrings } from '../lib/stitch-river'
 
 const TOKEN = import.meta.env.VITE_MAPBOX_TOKEN as string | undefined
 const RIVER_URL = '/data/shenandoah.geojson'
+const LANDINGS_URL = '/data/south-fork-landings.geojson'
 
-const RIVER_COLOR = '#4fc3e3'
+// Single blue family — the river is one system, not multiple overlays.
+const RIVER_COLOR = '#2B6CB0'       // base river — always present, never disappears into the background
+const SEGMENT_COLOR = '#63B3ED'     // active segment — brighter step up in the same family
+const GLOW_COLOR = '#2B6CB0'        // subtle halo, never neon
+const LANDING_COLOR = '#9CA3AF'     // muted gray — recedes until hovered
+
+// When a segment is active, the rest of the river steps back just enough
+// that the active portion reads as "lit." Opacity, not color, preserves
+// the sense of a single continuous river.
+const RIVER_DIM_OPACITY = 0.7
+
+// Highlighted section of the South Fork between two landings, by name.
+const HIGHLIGHT_FROM = 'Alma'
+const HIGHLIGHT_TO = 'White House'
 
 export default function RiverMap() {
   const containerRef = useRef<HTMLDivElement>(null)
@@ -34,27 +52,38 @@ export default function RiverMap() {
     map.on('load', async () => {
       if (cancelled) return
 
-      muteBasemap(map)
-
-      const res = await fetch(RIVER_URL)
-      const river = (await res.json()) as FeatureCollection
+      const [riverRes, landingsRes] = await Promise.all([
+        fetch(RIVER_URL),
+        fetch(LANDINGS_URL),
+      ])
+      const [river, landings] = (await Promise.all([
+        riverRes.json(),
+        landingsRes.json(),
+      ])) as [FeatureCollection, FeatureCollection]
       if (cancelled) return
 
       map.addSource('shenandoah', { type: 'geojson', data: river })
+      map.addSource('south-fork-landings', { type: 'geojson', data: landings })
 
+      const segment = buildHighlightSegment(river, landings, HIGHLIGHT_FROM, HIGHLIGHT_TO)
+      const segmentActive = segment !== null
+
+      // Subtle halo — never neon. Tightened blur, lower opacity.
       map.addLayer({
         id: 'shenandoah-glow',
         type: 'line',
         source: 'shenandoah',
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: {
-          'line-color': RIVER_COLOR,
-          'line-width': ['interpolate', ['linear'], ['zoom'], 6, 6, 10, 14, 14, 28],
-          'line-blur': ['interpolate', ['linear'], ['zoom'], 6, 4, 14, 10],
-          'line-opacity': 0.35,
+          'line-color': GLOW_COLOR,
+          'line-width': ['interpolate', ['linear'], ['zoom'], 6, 4, 10, 10, 14, 20],
+          'line-blur': ['interpolate', ['linear'], ['zoom'], 6, 2, 14, 6],
+          'line-opacity': segmentActive ? 0.12 : 0.18,
         },
       })
 
+      // Base river. Stays in the same blue; when a segment is active, it
+      // just recedes slightly via opacity — still visibly the river.
       map.addLayer({
         id: 'shenandoah-line',
         type: 'line',
@@ -63,7 +92,39 @@ export default function RiverMap() {
         paint: {
           'line-color': RIVER_COLOR,
           'line-width': ['interpolate', ['linear'], ['zoom'], 6, 1.4, 10, 3, 14, 5.5],
-          'line-opacity': 1,
+          'line-opacity': segmentActive ? RIVER_DIM_OPACITY : 1,
+        },
+      })
+
+      // Active segment: same blue family, brighter and slightly thicker —
+      // a state change in the river, not a different layer.
+      if (segment) {
+        map.addSource('highlight-segment', { type: 'geojson', data: segment })
+
+        map.addLayer({
+          id: 'highlight-segment-line',
+          type: 'line',
+          source: 'highlight-segment',
+          layout: { 'line-cap': 'round', 'line-join': 'round' },
+          paint: {
+            'line-color': SEGMENT_COLOR,
+            'line-width': ['interpolate', ['linear'], ['zoom'], 6, 1.8, 10, 3.8, 14, 7],
+            'line-opacity': 1,
+          },
+        })
+      }
+
+      // Landings: muted gray, smaller — they recede until hovered.
+      map.addLayer({
+        id: 'landings-dot',
+        type: 'circle',
+        source: 'south-fork-landings',
+        paint: {
+          'circle-color': LANDING_COLOR,
+          'circle-radius': ['interpolate', ['linear'], ['zoom'], 7, 1.5, 10, 2.5, 14, 4],
+          'circle-stroke-color': '#0e1419',
+          'circle-stroke-width': 0.75,
+          'circle-opacity': 0.65,
         },
       })
 
@@ -75,6 +136,31 @@ export default function RiverMap() {
         ],
         { padding: 80, duration: 0 }
       )
+
+      // Hover tooltip for landing dots. One Popup instance, moved around.
+      const tooltip = new mapboxgl.Popup({
+        closeButton: false,
+        closeOnClick: false,
+        offset: 12,
+        className: 'landing-tooltip',
+      })
+
+      map.on('mouseenter', 'landings-dot', (e) => {
+        map.getCanvas().style.cursor = 'pointer'
+        const feature = e.features?.[0]
+        if (!feature || feature.geometry.type !== 'Point') return
+        const name = (feature.properties?.name as string) ?? ''
+        const [lng, lat] = feature.geometry.coordinates as [number, number]
+        tooltip
+          .setLngLat([lng, lat])
+          .setHTML(`<div class="landing-tooltip__name">${escapeHtml(name)}</div>`)
+          .addTo(map)
+      })
+
+      map.on('mouseleave', 'landings-dot', () => {
+        map.getCanvas().style.cursor = ''
+        tooltip.remove()
+      })
     })
 
     return () => {
@@ -113,43 +199,42 @@ export default function RiverMap() {
   return <div ref={containerRef} style={{ width: '100%', height: '100%' }} />
 }
 
-// Dial basemap features down so the river dominates. Mapbox's `dark-v11` is
-// already subdued, but roads/labels still compete at regional zoom. These
-// paint-property overrides push them further back without restyling from
-// scratch.
-function muteBasemap(map: mapboxgl.Map) {
-  const style = map.getStyle()
-  if (!style?.layers) return
+function buildHighlightSegment(
+  river: FeatureCollection,
+  landings: FeatureCollection,
+  fromName: string,
+  toName: string
+) {
+  const from = findLanding(landings, fromName)
+  const to = findLanding(landings, toName)
+  if (!from || !to) return null
 
-  for (const layer of style.layers) {
-    const id = layer.id
-    const type = layer.type
+  const southFork = stitchLineStrings(river, (n) => n === 'South Fork Shenandoah River')
+  if (!southFork) return null
 
-    if (type === 'symbol') {
-      // Labels — dim them, and hide POI/transit noise entirely.
-      if (/poi|transit|airport|natural-point|water-point/.test(id)) {
-        map.setLayoutProperty(id, 'visibility', 'none')
-        continue
-      }
-      try {
-        map.setPaintProperty(id, 'text-color', '#5a6370')
-        map.setPaintProperty(id, 'text-halo-color', '#0e1419')
-        map.setPaintProperty(id, 'text-halo-width', 1)
-        map.setPaintProperty(id, 'text-opacity', 0.55)
-      } catch {
-        // Some symbol layers (e.g. icon-only) don't have text-* paint props.
-      }
-    }
+  const startSnap = nearestPointOnLine(southFork, point(from))
+  const endSnap = nearestPointOnLine(southFork, point(to))
+  return lineSlice(startSnap, endSnap, southFork)
+}
 
-    if (type === 'line' && /road|bridge|tunnel|motorway|street|path|pedestrian/.test(id)) {
-      try {
-        map.setPaintProperty(id, 'line-opacity', 0.35)
-      } catch { /* ignore */ }
-    }
-
-    // Hide Mapbox's built-in waterway rendering so only our custom river shows.
-    if (/waterway/.test(id)) {
-      map.setLayoutProperty(id, 'visibility', 'none')
+function findLanding(fc: FeatureCollection, name: string): [number, number] | null {
+  for (const f of fc.features) {
+    if (f.properties?.name === name && f.geometry.type === 'Point') {
+      return f.geometry.coordinates as [number, number]
     }
   }
+  return null
 }
+
+function escapeHtml(s: string) {
+  return s.replace(/[&<>"']/g, (c) => {
+    switch (c) {
+      case '&': return '&amp;'
+      case '<': return '&lt;'
+      case '>': return '&gt;'
+      case '"': return '&quot;'
+      default: return '&#39;'
+    }
+  })
+}
+

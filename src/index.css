@@ -14,3 +14,24 @@ body,
 #root {
   display: flex;
 }
+
+.landing-tooltip .mapboxgl-popup-content {
+  background: rgba(14, 20, 25, 0.92);
+  color: #e6edf2;
+  border: 1px solid rgba(156, 163, 175, 0.3);
+  border-radius: 4px;
+  padding: 6px 10px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+  font-size: 12px;
+  letter-spacing: 0.02em;
+  pointer-events: none;
+}
+
+.landing-tooltip .mapboxgl-popup-tip {
+  border-top-color: rgba(14, 20, 25, 0.92);
+  border-bottom-color: rgba(14, 20, 25, 0.92);
+}
+
+.landing-tooltip__name {
+  white-space: nowrap;
+}

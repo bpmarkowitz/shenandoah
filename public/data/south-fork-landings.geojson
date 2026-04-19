@@ -1,0 +1,24 @@
+{
+  "type": "FeatureCollection",
+  "metadata": {
+    "source": "Virginia Department of Wildlife Resources (DWR, formerly VDGIF) — Public Boating Access portal filtered by 'S. Fork Shenandoah River'",
+    "url": "https://dwr.virginia.gov/boating/access/?find_by_waterbody=S.+Fork+Shenandoah+River",
+    "notes": "Coordinates verified against individual DWR detail pages where possible (White House, Eastham/Front Royal). Ordered upstream → downstream."
+  },
+  "features": [
+    { "type": "Feature", "properties": { "name": "Port Republic", "county": "Rockingham" }, "geometry": { "type": "Point", "coordinates": [-78.8080, 38.2958] } },
+    { "type": "Feature", "properties": { "name": "Island Ford", "county": "Rockingham" }, "geometry": { "type": "Point", "coordinates": [-78.6956, 38.3548] } },
+    { "type": "Feature", "properties": { "name": "Elkton", "county": "Rockingham" }, "geometry": { "type": "Point", "coordinates": [-78.6350, 38.4094] } },
+    { "type": "Feature", "properties": { "name": "Shenandoah Riverside", "county": "Page" }, "geometry": { "type": "Point", "coordinates": [-78.6236, 38.4803] } },
+    { "type": "Feature", "properties": { "name": "Grove Hill", "county": "Page" }, "geometry": { "type": "Point", "coordinates": [-78.5947, 38.5273] } },
+    { "type": "Feature", "properties": { "name": "Newport", "county": "Page" }, "geometry": { "type": "Point", "coordinates": [-78.5943, 38.5830] } },
+    { "type": "Feature", "properties": { "name": "Alma", "county": "Page" }, "geometry": { "type": "Point", "coordinates": [-78.5657, 38.5887] } },
+    { "type": "Feature", "properties": { "name": "Massanutten", "county": "Page" }, "geometry": { "type": "Point", "coordinates": [-78.5291, 38.6724] } },
+    { "type": "Feature", "properties": { "name": "White House", "county": "Page" }, "geometry": { "type": "Point", "coordinates": [-78.5341, 38.6461] } },
+    { "type": "Feature", "properties": { "name": "Inskeep", "county": "Page" }, "geometry": { "type": "Point", "coordinates": [-78.4917, 38.7015] } },
+    { "type": "Feature", "properties": { "name": "Foster's", "county": "Page" }, "geometry": { "type": "Point", "coordinates": [-78.4224, 38.7703] } },
+    { "type": "Feature", "properties": { "name": "Bentonville", "county": "Warren" }, "geometry": { "type": "Point", "coordinates": [-78.3290, 38.8405] } },
+    { "type": "Feature", "properties": { "name": "Karo", "county": "Warren" }, "geometry": { "type": "Point", "coordinates": [-78.2526, 38.8715] } },
+    { "type": "Feature", "properties": { "name": "Front Royal (Eastham Park)", "county": "Warren" }, "geometry": { "type": "Point", "coordinates": [-78.20963, 38.91398] } }
+  ]
+}
