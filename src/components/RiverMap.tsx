@@ -7,10 +7,10 @@ import type { Segment } from '../lib/segments'
 
 const TOKEN = import.meta.env.VITE_MAPBOX_TOKEN as string | undefined
 
-const RIVER_COLOR = '#2B6CB0'
-const SEGMENT_HOVER_COLOR = '#63B3ED'
-const GLOW_COLOR = '#2B6CB0'
-const LANDING_COLOR = '#9CA3AF'
+const RIVER_COLOR = '#63B3ED'
+const SEGMENT_HOVER_COLOR = '#90CDF4'
+const GLOW_COLOR = '#63B3ED'
+const LANDING_COLOR = '#E76F51'
 
 type Props = {
   segments: Segment[]
@@ -56,8 +56,18 @@ export default function RiverMap({
     })
     mapRef.current = map
 
+    // No user-driven panning or zooming — framing is driven entirely by the
+    // panel. Click and hover events on layers still fire (unlike setting
+    // `interactive: false` on the map constructor, which would kill those).
+    map.scrollZoom.disable()
+    map.boxZoom.disable()
+    map.dragRotate.disable()
+    map.dragPan.disable()
+    map.keyboard.disable()
+    map.doubleClickZoom.disable()
+    map.touchZoomRotate.disable()
+
     map.addControl(new mapboxgl.AttributionControl({ compact: true }), 'bottom-right')
-    map.addControl(new mapboxgl.NavigationControl({ showCompass: false }), 'bottom-right')
 
     map.on('style.load', () => {
       map.setConfigProperty('basemap', 'lightPreset', 'dawn')
@@ -75,6 +85,20 @@ export default function RiverMap({
         data: { type: 'FeatureCollection', features: segments },
       })
       map.addSource('landings', { type: 'geojson', data: landings })
+
+      // Wash the basemap with a cream tint so our river reads as the
+      // primary object. Placed in the Standard "top" slot so it fades
+      // labels and fills alike; route layers are added after and land
+      // above everything.
+      map.addLayer({
+        id: 'basemap-fade',
+        type: 'background',
+        slot: 'top',
+        paint: {
+          'background-color': '#fefff6',
+          'background-opacity': 0.6,
+        },
+      })
 
       map.addLayer({
         id: 'route-glow',
@@ -106,11 +130,11 @@ export default function RiverMap({
             ['linear'],
             ['zoom'],
             6,
-            ['case', ['boolean', ['feature-state', 'hover'], false], 1.8, 1.4],
+            ['case', ['boolean', ['feature-state', 'hover'], false], 2.2, 1.8],
             10,
-            ['case', ['boolean', ['feature-state', 'hover'], false], 3.8, 3],
+            ['case', ['boolean', ['feature-state', 'hover'], false], 4.5, 3.8],
             14,
-            ['case', ['boolean', ['feature-state', 'hover'], false], 7, 5.5],
+            ['case', ['boolean', ['feature-state', 'hover'], false], 9, 7],
           ],
           'line-opacity': 1,
         },
@@ -134,10 +158,8 @@ export default function RiverMap({
         source: 'landings',
         paint: {
           'circle-color': LANDING_COLOR,
-          'circle-radius': ['interpolate', ['linear'], ['zoom'], 7, 1.5, 10, 2.5, 14, 4],
-          'circle-stroke-color': '#2a2520',
-          'circle-stroke-width': 0.75,
-          'circle-opacity': 0.8,
+          'circle-radius': ['interpolate', ['linear'], ['zoom'], 7, 3.4, 10, 5.6, 14, 9],
+          'circle-opacity': 1,
         },
       })
 
@@ -195,11 +217,13 @@ export default function RiverMap({
     const [minX, minY, maxX, maxY] = bbox(target)
     const duration = hasFitRef.current ? 750 : 0
     const basePad = padding ?? { top: 80, right: 80, bottom: 80, left: 80 }
-    // Zoomed-in views need less padding so the segment actually fills space.
+    // Always respect the panel-aware padding so the river sits in the
+    // visible area. Zoomed-in views add extra top/right/bottom breathing
+    // room so the segment doesn't feel too tight.
     const pad =
       focusedSegmentId === null
         ? basePad
-        : { ...basePad, top: 120, right: 120, bottom: 120 }
+        : { ...basePad, top: 200, right: 200, bottom: 200 }
     map.fitBounds(
       [
         [minX, minY],
@@ -282,12 +306,16 @@ function wireInteractions(
 
     const segName = (feature.properties?.name as string) ?? ''
     const miles = feature.properties?.miles as number | undefined
+    const hours = feature.properties?.hours as number | undefined
+    const metaParts: string[] = []
+    if (miles !== undefined) metaParts.push(`${miles}mi`)
+    if (hours !== undefined) metaParts.push(`${hours}hr`)
     segmentTooltip
       .setLngLat(e.lngLat)
       .setHTML(
         `<div class="segment-tooltip__name">${escapeHtml(segName)}</div>` +
-          (miles !== undefined
-            ? `<div class="segment-tooltip__meta">${miles} mi</div>`
+          (metaParts.length
+            ? `<div class="segment-tooltip__meta">${metaParts.join(' ')}</div>`
             : '')
       )
       .addTo(map)

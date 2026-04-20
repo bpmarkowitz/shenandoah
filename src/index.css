@@ -29,14 +29,11 @@ body,
   background: #fefff6;
   border: 1px solid rgba(154, 150, 99, 0.22);
   border-radius: 12px;
-  padding: 60px 30px;
+  padding: 30px;
   box-sizing: border-box;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 30px;
-  text-align: center;
   box-shadow: 0 8px 32px rgba(40, 20, 10, 0.08);
   z-index: 10;
 }
@@ -45,62 +42,77 @@ body,
   display: flex;
   flex-direction: column;
   gap: 6px;
-  align-items: center;
   cursor: pointer;
   user-select: none;
+  padding-bottom: 24px;
+  border-bottom: 1px solid rgba(154, 150, 99, 0.22);
 }
 
 .log-panel__title {
   margin: 0;
-  font-size: 36px;
+  font-size: 30px;
   font-weight: 700;
   color: #e76f51;
-  text-transform: uppercase;
-  letter-spacing: 0.01em;
+  line-height: 1.1;
 }
 
 .log-panel__subtitle {
-  font-size: 30px;
+  font-size: 18px;
   font-weight: 700;
   color: #2d699d;
-  text-transform: uppercase;
-  letter-spacing: 0.01em;
+  line-height: 1.1;
 }
 
+/* display: contents flattens the ol so its li children participate in the
+   panel's flex layout — gives each item a consistent divider rhythm with
+   the header. */
 .log-panel__list {
+  display: contents;
   list-style: none;
-  margin: 0;
-  padding: 0;
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  gap: 30px;
 }
 
 .log-panel__item {
   display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 6px 12px;
-  border-radius: 6px;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 0;
+  border-bottom: 1px solid rgba(154, 150, 99, 0.22);
   cursor: pointer;
   color: #2d699d;
-  transition: background 120ms ease;
+  transition: color 140ms ease;
 }
 
 .log-panel__item--hover {
-  background: rgba(45, 105, 157, 0.08);
+  color: #14395a;
+}
+
+.log-panel__item-check {
+  display: block;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 2px solid #e76f51;
+  background: transparent;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  transition: background 140ms ease;
+}
+
+.log-panel__item--hover .log-panel__item-check {
+  background: #e76f51;
+}
+
+.log-panel__item-text {
+  line-height: 1.3;
 }
 
 .log-panel__item-name {
-  font-size: 20px;
+  font-size: 16px;
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0;
 }
 
 .log-panel__item-meta {
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 400;
 }
 
@@ -143,52 +155,176 @@ body,
   color: #2d699d;
 }
 
-.landing-tooltip .mapboxgl-popup-content {
-  background: rgba(14, 20, 25, 0.92);
-  color: #e6edf2;
-  border: 1px solid rgba(156, 163, 175, 0.3);
-  border-radius: 4px;
-  padding: 6px 10px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
-  font-size: 12px;
-  letter-spacing: 0.02em;
+.segment-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  color: #2d699d;
+  padding-top: 48px;
+}
+
+.segment-detail__header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.segment-detail__rule {
+  height: 1px;
+  background: rgba(154, 150, 99, 0.22);
+}
+
+.segment-detail__prose {
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 1.45;
+}
+
+.segment-detail__prose p {
+  margin: 0;
+}
+
+.segment-detail__prose p + p {
+  margin-top: 12px;
+}
+
+.segment-detail__section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.segment-detail__section-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.segment-detail__section-head h2 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+  color: #2d699d;
+  line-height: 1;
+}
+
+.segment-detail__section-body {
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 1.45;
+}
+
+.segment-detail__place {
+  font-weight: 700;
+}
+
+.segment-detail__place-link {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: rgba(45, 105, 157, 0.35);
+  text-underline-offset: 3px;
+  transition: text-decoration-color 140ms ease;
+}
+
+.segment-detail__place-link:hover {
+  text-decoration-color: #2d699d;
+}
+
+.segment-detail__bullets {
+  list-style: disc;
+  margin: 4px 0 0;
+  padding-left: 24px;
+}
+
+.segment-detail__bullets li + li {
+  margin-top: 2px;
+}
+
+.segment-detail__stop + .segment-detail__stop {
+  margin-top: 14px;
+}
+
+.segment-detail__tagline {
+  font-weight: 400;
+}
+
+.segment-detail__address {
+  margin-top: 2px;
+  font-size: 13px;
+  font-weight: 400;
+  opacity: 0.7;
+}
+
+.segment-detail__next {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  text-align: left;
+  color: #2d699d;
+  cursor: pointer;
+  font-family: inherit;
+  transition: color 140ms ease;
+}
+
+.segment-detail__next:hover {
+  color: #14395a;
+}
+
+.segment-detail__next:hover .segment-detail__next-name {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.segment-detail__next-label {
+  font-size: 13px;
+  font-weight: 400;
+  opacity: 0.7;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.segment-detail__next-name {
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.landing-tooltip .mapboxgl-popup-content,
+.segment-tooltip .mapboxgl-popup-content {
+  background: #fefff6;
+  color: #2d699d;
+  border: 1px solid rgba(154, 150, 99, 0.22);
+  border-radius: 6px;
+  padding: 8px 12px;
+  max-width: none;
+  box-shadow: 0 4px 16px rgba(40, 20, 10, 0.12);
+  font-family: 'Outfit', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   pointer-events: none;
 }
 
-.landing-tooltip .mapboxgl-popup-tip {
-  border-top-color: rgba(14, 20, 25, 0.92);
-  border-bottom-color: rgba(14, 20, 25, 0.92);
+.landing-tooltip .mapboxgl-popup-tip,
+.segment-tooltip .mapboxgl-popup-tip {
+  border-top-color: #fefff6;
+  border-bottom-color: #fefff6;
 }
 
 .landing-tooltip__name {
   white-space: nowrap;
-}
-
-.segment-tooltip .mapboxgl-popup-content {
-  background: rgba(14, 20, 25, 0.92);
-  color: #e6edf2;
-  border: 1px solid rgba(99, 179, 237, 0.4);
-  border-radius: 4px;
-  padding: 6px 10px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
-  font-size: 12px;
-  letter-spacing: 0.02em;
-  pointer-events: none;
-  min-width: 0;
-}
-
-.segment-tooltip .mapboxgl-popup-tip {
-  border-top-color: rgba(14, 20, 25, 0.92);
-  border-bottom-color: rgba(14, 20, 25, 0.92);
+  font-size: 14px;
+  font-weight: 700;
 }
 
 .segment-tooltip__name {
   white-space: nowrap;
-  font-weight: 500;
+  font-size: 14px;
+  font-weight: 700;
 }
 
 .segment-tooltip__meta {
-  color: #9aa4ad;
-  font-size: 11px;
+  font-size: 13px;
+  font-weight: 400;
   margin-top: 2px;
 }

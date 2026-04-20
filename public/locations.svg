@@ -1,0 +1,12 @@
+<svg width="30" height="30" viewBox="0 0 30 30" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g opacity="0.7" clip-path="url(#clip0_10_567)">
+<circle opacity="0.5" cx="15" cy="15" r="14" transform="matrix(-1 0 0 1 30 0)" stroke="#E76F51" style="stroke:#E76F51;stroke:color(display-p3 0.9059 0.4353 0.3176);stroke-opacity:1;" stroke-width="2"/>
+<path d="M21.1917 15.7792C21.4892 14.9734 21.6667 14.15 21.6667 13.3334C21.6667 11.5652 20.9643 9.86955 19.7141 8.61931C18.4638 7.36907 16.7682 6.66669 15 6.66669C13.2319 6.66669 11.5362 7.36907 10.286 8.61931C9.03575 9.86955 8.33337 11.5652 8.33337 13.3334C8.33337 17.4942 12.9492 21.8275 14.4992 23.1659C14.6436 23.2744 14.8194 23.3331 15 23.3331C15.1807 23.3331 15.3565 23.2744 15.5009 23.1659C15.7301 22.9675 15.956 22.7652 16.1784 22.5592M17.5 13.3334C17.5 14.7141 16.3808 15.8334 15 15.8334C13.6193 15.8334 12.5 14.7141 12.5 13.3334C12.5 11.9526 13.6193 10.8334 15 10.8334C16.3808 10.8334 17.5 11.9526 17.5 13.3334Z" stroke="#E76F51" style="stroke:#E76F51;stroke:color(display-p3 0.9059 0.4353 0.3176);stroke-opacity:1;" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M18.5 19.9999L20.1667 21.6666L23.5 18.3333" stroke="#2D699D" style="stroke:#2D699D;stroke:color(display-p3 0.1765 0.4118 0.6157);stroke-opacity:1;" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<defs>
+<clipPath id="clip0_10_567">
+<rect width="30" height="30" fill="white" style="fill:white;fill-opacity:1;" transform="matrix(-1 0 0 1 30 0)"/>
+</clipPath>
+</defs>
+</svg>

@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import type { Segment } from '../lib/segments'
+import { SEGMENT_DETAILS, type SegmentDetail } from '../lib/segment-details'
 
 type Props = {
   segments: Segment[]
@@ -20,12 +21,11 @@ export default function SegmentsPanel({
     focusedSegmentId !== null
       ? segments.find((s) => s.id === focusedSegmentId) ?? null
       : null
+  const focusedDetail =
+    focused !== null ? SEGMENT_DETAILS[focused.id] ?? null : null
 
   const panelRef = useRef<HTMLElement>(null)
   const itemRefs = useRef(new Map<number, HTMLLIElement>())
-  // Hover that originated from a card's own mouseenter — used to skip
-  // auto-scroll, so moving the mouse across the list doesn't scroll under
-  // the cursor.
   const cardHoverSourceRef = useRef<number | null>(null)
 
   useEffect(() => {
@@ -35,8 +35,6 @@ export default function SegmentsPanel({
     const item = itemRefs.current.get(hoveredSegmentId)
     if (!container || !item) return
 
-    // Scroll only if the item is within `margin` px of either edge. Keeps
-    // some breathing room above/below instead of pinning to the edge.
     const margin = 48
     const containerRect = container.getBoundingClientRect()
     const itemRect = item.getBoundingClientRect()
@@ -75,14 +73,23 @@ export default function SegmentsPanel({
       )}
 
       {focused ? (
-        <div className="log-panel__detail">
-          <div className="log-panel__detail-name">
-            {focused.properties.from} → {focused.properties.to}
+        focusedDetail ? (
+          <SegmentDetailView
+            segment={focused}
+            detail={focusedDetail}
+            nextSegment={segments.find((s) => s.id === focused.id + 1) ?? null}
+            onFocusSegment={onFocusSegment}
+          />
+        ) : (
+          <div className="log-panel__detail">
+            <div className="log-panel__detail-name">
+              {focused.properties.from} → {focused.properties.to}
+            </div>
+            <div className="log-panel__detail-meta">
+              {focused.properties.miles}mi {focused.properties.hours}hr
+            </div>
           </div>
-          <div className="log-panel__detail-meta">
-            {focused.properties.miles}mi {focused.properties.hours}hr
-          </div>
-        </div>
+        )
       ) : (
         <ol className="log-panel__list">
           {segments.map((seg) => {
@@ -106,17 +113,138 @@ export default function SegmentsPanel({
                 }}
                 onClick={() => onFocusSegment(seg.id)}
               >
-                <div className="log-panel__item-name">
-                  {seg.properties.from} → {seg.properties.to}
-                </div>
-                <div className="log-panel__item-meta">
-                  {seg.properties.miles}mi {seg.properties.hours}hr
-                </div>
+                <span className="log-panel__item-check" aria-hidden="true" />
+                <span className="log-panel__item-text">
+                  <span className="log-panel__item-name">
+                    {seg.properties.from} → {seg.properties.to}
+                  </span>{' '}
+                  <span className="log-panel__item-meta">
+                    {seg.properties.miles}mi {seg.properties.hours}hr
+                  </span>
+                </span>
               </li>
             )
           })}
         </ol>
       )}
     </aside>
+  )
+}
+
+function SegmentDetailView({
+  segment,
+  detail,
+  nextSegment,
+  onFocusSegment,
+}: {
+  segment: Segment
+  detail: SegmentDetail
+  nextSegment: Segment | null
+  onFocusSegment: (id: number | null) => void
+}) {
+  return (
+    <div className="segment-detail">
+      <div className="segment-detail__header">
+        <span className="log-panel__item-check" aria-hidden="true" />
+        <span className="log-panel__item-text">
+          <span className="log-panel__item-name">
+            {segment.properties.from} → {segment.properties.to}
+          </span>{' '}
+          <span className="log-panel__item-meta">
+            {segment.properties.miles}mi {segment.properties.hours}hr
+          </span>
+        </span>
+      </div>
+
+      <div className="segment-detail__rule" />
+
+      <div className="segment-detail__prose">
+        {detail.description.map((p, i) => (
+          <p key={i}>{p}</p>
+        ))}
+      </div>
+
+      <div className="segment-detail__rule" />
+
+      <section className="segment-detail__section">
+        <div className="segment-detail__section-head">
+          <img src="/put_in.svg" alt="" width={30} height={30} />
+          <h2>Put-In</h2>
+        </div>
+        <div className="segment-detail__section-body">
+          <div className="segment-detail__place">{detail.putIn.name}</div>
+          <ul className="segment-detail__bullets">
+            {detail.putIn.notes.map((n, i) => (
+              <li key={i}>{n}</li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
+      <section className="segment-detail__section">
+        <div className="segment-detail__section-head">
+          <img
+            src="/take_out.svg"
+            alt=""
+            width={30}
+            height={30}
+          />
+          <h2>Take Out</h2>
+        </div>
+        <div className="segment-detail__section-body">
+          <div className="segment-detail__place">{detail.takeOut.name}</div>
+          <ul className="segment-detail__bullets">
+            {detail.takeOut.notes.map((n, i) => (
+              <li key={i}>{n}</li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
+      <section className="segment-detail__section">
+        <div className="segment-detail__section-head">
+          <img src="/locations.svg" alt="" width={30} height={30} />
+          <h2>Afterwards</h2>
+        </div>
+        <div className="segment-detail__section-body">
+          {detail.afterwards.map((stop, i) => (
+            <div key={i} className="segment-detail__stop">
+              <div className="segment-detail__place">
+                {stop.url ? (
+                  <a
+                    href={stop.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="segment-detail__place-link"
+                  >
+                    {stop.name}
+                  </a>
+                ) : (
+                  stop.name
+                )}
+              </div>
+              <div className="segment-detail__tagline">{stop.tagline}</div>
+              <div className="segment-detail__address">{stop.address}</div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {nextSegment && (
+        <>
+          <div className="segment-detail__rule" />
+          <button
+            type="button"
+            className="segment-detail__next"
+            onClick={() => onFocusSegment(nextSegment.id)}
+          >
+            <span className="segment-detail__next-label">Next segment</span>
+            <span className="segment-detail__next-name">
+              {nextSegment.properties.from} → {nextSegment.properties.to}
+            </span>
+          </button>
+        </>
+      )}
+    </div>
   )
 }
